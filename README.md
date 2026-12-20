@@ -1,8 +1,10 @@
 # RunSync
 
-> Sync your Strava activities to your personalized half marathon training plan.
+[![Tests](https://github.com/colinmcintyre47/RunSync/actions/workflows/test.yml/badge.svg)](https://github.com/colinmcintyre47/RunSync/actions/workflows/test.yml)
 
-RunSync is a full-stack web application that authenticates with Strava via OAuth 2.0, syncs your running activities, and overlays them on a structured 12-week half marathon training plan — showing planned vs. actual mileage, pace, and heart rate for every workout.
+> Sync your Strava activities to a personalized race training plan, from 5K to marathon.
+
+RunSync is a full-stack web application that authenticates with Strava via OAuth 2.0, syncs your running activities, and overlays them on a week-by-week training plan for a 5K, 10K, half marathon, or marathon (12 goal and fitness combinations) — showing planned vs. actual mileage, pace, and heart rate for every workout.
 
 **Bring your own Strava app.** A free Strava API application has an athlete capacity of 1 ("Single Player Mode"), so a single shared application would cap RunSync at one user. Instead, each user registers their own free Strava application and saves its credentials in RunSync — every user is the only athlete on their own app. Client secrets are encrypted with AES-256-GCM before storage and are never returned by the API. This also means Strava rate limits apply per user rather than being shared.
 
@@ -13,8 +15,8 @@ RunSync is a full-stack web application that authenticates with Strava via OAuth
 | Layer       | Technology                                      |
 |-------------|-------------------------------------------------|
 | Frontend    | React 18 + TypeScript, Vite, Tailwind CSS       |
-| Backend     | ASP.NET Core 8 Web API, C#                      |
-| ORM         | Entity Framework Core 8 (Pomelo MySQL provider) |
+| Backend     | ASP.NET Core 9 Web API, C#                      |
+| ORM         | Entity Framework Core 9 (Pomelo MySQL provider) |
 | Database    | MySQL 8 (AWS RDS in production)                 |
 | Auth        | JWT Bearer tokens + BCrypt password hashing     |
 | Strava      | OAuth 2.0 + Strava REST API v3                  |
@@ -28,7 +30,7 @@ RunSync is a full-stack web application that authenticates with Strava via OAuth
 
 ```
 ┌─────────────────────┐         ┌──────────────────────────────────────────┐
-│   React Frontend    │ HTTPS   │           ASP.NET Core 8 API              │
+│   React Frontend    │ HTTPS   │           ASP.NET Core 9 API              │
 │   (Netlify)         │────────▶│                                           │
 │                     │◀────────│  Controllers  →  Services  →  DbContext   │
 │  useStravaActivities│  JSON   │  (HTTP layer)    (logic)      (EF Core)   │
@@ -70,7 +72,7 @@ RunSync is a full-stack web application that authenticates with Strava via OAuth
 
 ### Prerequisites
 
-- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
+- [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)
 - [Node.js 20+](https://nodejs.org/)
 - MySQL 8 (local instance or Docker: `docker run -p 3306:3306 -e MYSQL_ROOT_PASSWORD=dev mysql:8`)
 - A [Strava API application](https://www.strava.com/settings/api) (free to create)
