@@ -26,6 +26,7 @@
 
 using System.Net;
 using System.Net.Http.Headers;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -424,20 +425,33 @@ public class StravaService : IStravaService
     /// </summary>
     private string GenerateStateToken(int userId)
     {
-        string key = _configuration["Jwt:Key"] ?? "fallback-state-key";
+        byte[] key = GetStateSigningKey();
         string payload = $"{userId}:{DateTimeOffset.UtcNow.AddMinutes(10).ToUnixTimeSeconds()}";
         string signature = Convert.ToBase64String(
-            System.Security.Cryptography.HMACSHA256.HashData(
-                Encoding.UTF8.GetBytes(key),
-                Encoding.UTF8.GetBytes(payload)
-            )
-        );
+            HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(payload)));
         return Convert.ToBase64String(Encoding.UTF8.GetBytes($"{payload}.{signature}"));
+    }
+
+    /// <summary>
+    /// Dedicated key for OAuth state tokens, separate from the JWT signing key so the two
+    /// can be rotated independently. There is no fallback: a missing key is a configuration
+    /// error, and Program.cs also checks it at startup so the API never boots without one.
+    /// </summary>
+    private byte[] GetStateSigningKey()
+    {
+        string? key = _configuration["OAuthState:SigningKey"];
+        if (string.IsNullOrWhiteSpace(key) || key.Length < 32)
+            throw new InvalidOperationException(
+                "OAuth state signing key 'OAuthState:SigningKey' is missing or shorter than 32 characters.");
+        return Encoding.UTF8.GetBytes(key);
     }
 
     public bool ValidateAndExtractUserIdFromState(string state, out int userId)
     {
         userId = 0;
+        // Read the key outside the try block so a missing key fails loudly
+        // instead of looking like an invalid state token.
+        byte[] key = GetStateSigningKey();
         try
         {
             string decoded = Encoding.UTF8.GetString(Convert.FromBase64String(state));
@@ -453,16 +467,11 @@ public class StravaService : IStravaService
             // Reject expired state tokens
             if (DateTimeOffset.UtcNow.ToUnixTimeSeconds() > expiry) return false;
 
-            // Verify signature
-            string key = _configuration["Jwt:Key"] ?? "fallback-state-key";
-            string expectedSig = Convert.ToBase64String(
-                System.Security.Cryptography.HMACSHA256.HashData(
-                    Encoding.UTF8.GetBytes(key),
-                    Encoding.UTF8.GetBytes(parts[0])
-                )
-            );
+            // Verify signature in constant time so response timing can't leak how many bytes matched
+            byte[] expectedSig = HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(parts[0]));
+            byte[] providedSig = Convert.FromBase64String(parts[1]);
 
-            return expectedSig == parts[1];
+            return CryptographicOperations.FixedTimeEquals(expectedSig, providedSig);
         }
         catch
         {
@@ -476,7 +485,7 @@ public class StravaService : IStravaService
  * This file is called by:   StravaController.cs (all Strava-facing endpoints)
  * This file calls into:     RunSyncDbContext.cs (token + activity persistence)
  *                           IHttpClientFactory (HTTP calls to Strava's API)
- *                           IConfiguration (JWT key for state token signing)
+ *                           IConfiguration (OAuthState:SigningKey for state token signing)
  * Next logical file to read: ActivityService.cs (consumes the synced activities)
  * ─────────────────────────────────────────────────────────────────────────────
  */

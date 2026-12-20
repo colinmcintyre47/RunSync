@@ -54,7 +54,7 @@ public class StravaServiceTests : IDisposable
         _config = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["Jwt:Key"] = "test-key-for-state-token-generation-32chars!!"
+                ["OAuthState:SigningKey"] = "test-key-for-state-token-generation-32chars!!"
             })
             .Build();
 
@@ -84,7 +84,7 @@ public class StravaServiceTests : IDisposable
             ClientSecret = clientSecret
         });
 
-    private StravaService BuildService(HttpMessageHandler? httpHandler = null)
+    private StravaService BuildService(HttpMessageHandler? httpHandler = null, IConfiguration? config = null)
     {
         Mock<IHttpClientFactory> factoryMock = new();
 
@@ -99,7 +99,7 @@ public class StravaServiceTests : IDisposable
             _stravaConfig,
             _credentials,
             factoryMock.Object,
-            _config,
+            config ?? _config,
             NullLogger<StravaService>.Instance);
     }
 
@@ -207,6 +207,35 @@ public class StravaServiceTests : IDisposable
         bool isValid = sut.ValidateAndExtractUserIdFromState("definitely-not-valid-base64", out _);
 
         isValid.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ValidateAndExtractUserIdFromState_ForgedSignature_ReturnsFalse()
+    {
+        await SeedCredentialsAsync(userId: 5);
+        StravaService sut = BuildService();
+
+        // Take a real token, swap the user id in the payload, keep the original signature
+        string url = await sut.GetAuthorizationUrlAsync(userId: 5);
+        string stateParam = Uri.UnescapeDataString(url.Split("state=")[1].Split('&')[0]);
+        string decoded = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(stateParam));
+        string forged = Convert.ToBase64String(
+            System.Text.Encoding.UTF8.GetBytes("1" + decoded[decoded.IndexOf(':')..]));
+
+        bool isValid = sut.ValidateAndExtractUserIdFromState(forged, out _);
+
+        isValid.Should().BeFalse();
+    }
+
+    [Fact]
+    public void ValidateAndExtractUserIdFromState_MissingSigningKey_Throws()
+    {
+        IConfiguration emptyConfig = new ConfigurationBuilder().Build();
+        StravaService sut = BuildService(config: emptyConfig);
+
+        Action act = () => sut.ValidateAndExtractUserIdFromState("anything", out _);
+
+        act.Should().Throw<InvalidOperationException>().WithMessage("*OAuthState:SigningKey*");
     }
 
     // ─── Token lifecycle ────────────────────────────────────────────────────

@@ -103,6 +103,9 @@ Edit `appsettings.Development.json` and fill in all values:
     "Audience": "RunSync",
     "ExpiryMinutes": 60
   },
+  "OAuthState": {
+    "SigningKey": "a-different-secret-at-least-32-characters"
+  },
   "Strava": {
     "RedirectUri": "http://localhost:5000/api/strava/callback"
   },
@@ -148,6 +151,7 @@ npm run dev   # http://localhost:5173
 |------------------------|-------------------------------|------------------------------------------------|
 | `ConnectionStrings__DefaultConnection` | appsettings / AWS EB env | MySQL connection string |
 | `Jwt__Key`             | appsettings / AWS EB env      | HMAC-SHA256 signing key (min 32 chars)         |
+| `OAuthState__SigningKey` | appsettings / AWS EB env    | HMAC key for the OAuth state param (min 32 chars, not the JWT key) |
 | `Jwt__Issuer`          | appsettings / AWS EB env      | JWT issuer claim (e.g. `RunSync`)              |
 | `Jwt__Audience`        | appsettings / AWS EB env      | JWT audience claim (e.g. `RunSync`)            |
 | `Strava__RedirectUri`  | appsettings / AWS EB env      | RunSync's own callback URL, shared by all users |

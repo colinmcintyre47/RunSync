@@ -64,6 +64,13 @@ builder.Services.AddHttpClient();
 string jwtKey = builder.Configuration["Jwt:Key"]
     ?? throw new InvalidOperationException("JWT signing key 'Jwt:Key' is not configured.");
 
+// Separate key for the HMAC-signed OAuth state parameter (see StravaService.GenerateStateToken).
+// Checked here so a misconfigured deploy fails at startup, not on a user's first Strava connect.
+string? stateSigningKey = builder.Configuration["OAuthState:SigningKey"];
+if (string.IsNullOrWhiteSpace(stateSigningKey) || stateSigningKey.Length < 32)
+    throw new InvalidOperationException(
+        "OAuth state signing key 'OAuthState:SigningKey' is missing or shorter than 32 characters.");
+
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
